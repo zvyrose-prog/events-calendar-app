@@ -122,29 +122,6 @@ function App() {
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
-      if (window.history.state?.modalOpen) {
-        window.history.back();
-      }
-    };
-  }, [isAnyOverlayOpen]);
-
-  useEffect(() => {
-    if (!isAnyOverlayOpen) return;
-
-    // כשנפתח חלון - דוחפים מצב דמה להיסטוריה של הדפדפן באנדרואיד
-    window.history.pushState({ modalOpen: true }, '');
-
-    const handlePopState = () => {
-      // כשהמשתמש לוחץ על כפתור "חזור" בטלפון - סוגרים את החלון הפתוח
-      if (closeTopOverlayRef.current) {
-        closeTopOverlayRef.current();
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
       // אם המשתמש סגר את החלון דרך כפתור ה"סגור" במסך (ולא דרך כפתור החזור של הטלפון),
       // ננקה את שכבת ההיסטוריה שהוספנו כדי שלחיצה עתידית על "חזור" לא תדרוש שתי לחיצות
       if (window.history.state?.modalOpen) {
@@ -178,16 +155,10 @@ function App() {
       }
     });
 
-    const unsubSettings = subscribeToUserSettings(currentUser.uid, (settings) => {
-      setEditorsList(settings.editorsList || []);
-      setCustomFields(settings.customFields || []);
-    });
-
     return () => {
       unsubscribeArtists();
       unsubscribeEvents();
       unsubscribeSettings();
-      unsubSettings();
     };
   }, [currentUser]);
 
@@ -226,25 +197,6 @@ function App() {
     });
     return () => unsubscribeAuth();
   }, []);
-
-  // 2. טעינה וסינכרון של אמנים ואירועים בזמן אמת מהענן - רק עבור הלקוח המחובר!
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const unsubArtists = subscribeToArtists(currentUser.uid, (artistsData) => {
-      setArtists(artistsData);
-      setIsArtistsLoaded(true);
-    });
-
-    const unsubEvents = subscribeToEvents(currentUser.uid, (eventsData) => {
-      setScheduledEvents(eventsData);
-    });
-
-    return () => {
-      unsubArtists();
-      unsubEvents();
-    };
-  }, [currentUser]);
 
   // שמירת סימני השאלה של הלקוח בזיכרון המקומי
   useEffect(() => {
