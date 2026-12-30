@@ -28,7 +28,9 @@ export default function LoginModal() {
       // ברגע שההתחברות מצליחה, App.jsx מזהה אוטומטית את המשתמש ופותח את היומן!
     } catch (err) {
       console.error("שגיאת התחברות:", err);
-      if (err.code === "auth/email-already-in-use") {
+      if (err.code === "app/email-not-approved") {
+        setErrorMsg("המייל הזה לא אושר לפתיחת יומן. יש לפנות למנהל המערכת.");
+      } else if (err.code === "auth/email-already-in-use") {
         setErrorMsg("כתובת המייל הזו כבר רשומה במערכת.");
       } else if (err.code === "auth/weak-password") {
         setErrorMsg("הסיסמה חייבת להכיל לפחות 6 תווים.");

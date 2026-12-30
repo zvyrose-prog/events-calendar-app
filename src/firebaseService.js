@@ -7,12 +7,14 @@ import {
   deleteDoc, 
   doc, 
   setDoc,
+  getDoc,
   getDocs 
 } from 'firebase/firestore';
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
   signOut, 
+  deleteUser,
   onAuthStateChanged 
 } from 'firebase/auth';
 import { 
@@ -24,33 +26,79 @@ import {
 
 // --- 1. ניהול משתמשים (הרשמה, כניסה, יציאה) ---
 
-// הרשמת לקוח חדש (מייל, טלפון וסיסמה)
-export const registerCustomer = async (email, phone, password) => {
-  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+// הרשמה או כניסה שעדיין מתבצעת. היומן נפתח רק אחרי שהיא מסתיימת (ראו subscribeToAuth)
+let pendingAuthAction = null;
+const runAuthAction = (action) => {
+  const promise = action();
+  pendingAuthAction = promise;
+  const clear = () => { if (pendingAuthAction === promise) pendingAuthAction = null; };
+  promise.then(clear, clear);
+  return promise;
+};
+
+const createNotApprovedError = () =>
+  Object.assign(new Error("Email not approved"), { code: "app/email-not-approved" });
+
+// הרשמת לקוח חדש (מייל, טלפון וסיסמה). הכללים של Firestore מאשרים רק מייל שהבעלים הוסיף
+export const registerCustomer = (email, phone, password) => runAuthAction(async () => {
+  const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
   const user = userCredential.user;
 
   // יצירת ושמירת מפתח ההצפנה מקומית במכשיר של הלקוח
   saveEncryptionKey(user.uid, password);
 
-  await setDoc(doc(db, "users", user.uid), {
-    email: email.trim(),
-    phone: phone.trim(),
-    createdAt: new Date().toISOString()
-  });
+  try {
+    await setDoc(doc(db, "users", user.uid), {
+      email: email.trim(),
+      phone: phone.trim(),
+      createdAt: new Date().toISOString()
+    });
+  } catch (error) {
+    // בלי כרטיס לקוח אין יומן: מבטלים את החשבון שנוצר הרגע, כדי שאפשר יהיה להירשם שוב אחרי אישור
+    clearEncryptionKey(user.uid);
+    try {
+      await deleteUser(user);
+    } catch (deleteError) {
+      console.error("שגיאה בביטול החשבון שלא אושר:", deleteError);
+      await signOut(auth);
+    }
+    throw error.code === "permission-denied" ? createNotApprovedError() : error;
+  }
 
   return user;
+});
+
+// האם Firestore דוחה את החשבון כי המייל לא אושר (ולא כי הלקוח חסום או בגלל תקלת רשת)
+const isRejectedAsNotApproved = async (uid) => {
+  try {
+    await getDoc(doc(db, "users", uid));
+    return false;
+  } catch (error) {
+    if (error.code !== "permission-denied") return false;
+  }
+  try {
+    const blockSnap = await getDoc(doc(db, "blockedCustomers", uid));
+    return !blockSnap.exists(); // לקוח חסום ממשיך, ויראה את הודעת החסימה
+  } catch {
+    return false;
+  }
 };
 
 // התחברות לקוח קיים
-export const loginCustomer = async (email, password) => {
+export const loginCustomer = (email, password) => runAuthAction(async () => {
   const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
   const user = userCredential.user;
+
+  if (await isRejectedAsNotApproved(user.uid)) {
+    await signOut(auth);
+    throw createNotApprovedError();
+  }
 
   // גזירת ושמירת מפתח ההצפנה מקומית במכשיר בעת ההתחברות
   saveEncryptionKey(user.uid, password);
 
   return user;
-};
+});
 
 // התנתקות מהמערכת
 export const logoutCustomer = async () => {
@@ -64,7 +112,13 @@ export const logoutCustomer = async () => {
 export const subscribeToAuth = (callback) => {
   return onAuthStateChanged(auth, (user) => {
     // השהיה זעירה שמבטיחה שמפתח ההצפנה נשמר ב-localStorage לפני ש-App.jsx מושך נתונים
-    setTimeout(() => {
+    setTimeout(async () => {
+      try {
+        await pendingAuthAction;
+      } catch {
+        // השגיאה מוצגת ללקוח במסך הכניסה
+      }
+      if (auth.currentUser?.uid !== user?.uid) return; // המצב השתנה בינתיים, ויגיע עדכון נפרד
       callback(user);
     }, 50);
   });
@@ -83,6 +137,22 @@ export const fetchCustomers = async () => {
     .map(docSnap => ({ ...docSnap.data(), id: docSnap.id }))
     .filter(customer => customer.id !== OWNER_UID)
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+};
+
+export const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
+
+// מיילים שהבעלים אישר לפתיחת יומן. רק הבעלים יכול לקרוא ולשנות את הרשימה
+export const fetchAllowedEmails = async () => {
+  const snapshot = await getDocs(collection(db, "allowedEmails"));
+  return snapshot.docs.map(docSnap => docSnap.id);
+};
+
+export const addAllowedEmail = async (email) => {
+  await setDoc(doc(db, "allowedEmails", normalizeEmail(email)), { addedAt: new Date().toISOString() });
+};
+
+export const removeAllowedEmail = async (email) => {
+  await deleteDoc(doc(db, "allowedEmails", normalizeEmail(email)));
 };
 
 // לקוח חסום = יש לו מסמך ב-blockedCustomers. רק הבעלים יכול ליצור או למחוק אותו (לפי הכללים של Firestore)
