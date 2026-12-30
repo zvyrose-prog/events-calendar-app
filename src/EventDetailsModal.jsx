@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auth } from './firebase';
 import { deleteEventFromFirestore } from './firebaseService';
 
@@ -14,26 +14,43 @@ export default function EventDetailsModal({ isOpen, onClose, event, artist, onEd
     setConfirmDelete(false);
   }
 
-  // הוספת מאזין לכפתור ה-Back של אנדרואיד
-  useEffect(() => {
-    const handlePopState = (e) => {
-      if (isOpen) {
-        e.preventDefault();
-        onClose();
-      }
-    };
+  const isVisible = Boolean(isOpen && event && artist);
 
-    if (isOpen) {
-      window.history.pushState(null, '', window.location.href);
-      window.addEventListener('popstate', handlePopState);
-    }
+  // מה לעשות כשחוזרים צעד אחד בהיסטוריה: לסגור את החלון, או לעבור לעריכה אם נלחץ כפתור העריכה
+  const isEditRequestedRef = useRef(false);
+  const onBackRef = useRef(null);
+  useEffect(() => {
+    onBackRef.current = () => {
+      if (isEditRequestedRef.current) onEdit(event);
+      else onClose();
+    };
+  });
+
+  // כפתור "חזור" באנדרואיד: מוסיפים צעד אחד כשהחלון נפתח, ומנקים אותו כשהחלון נסגר בדרך אחרת
+  useEffect(() => {
+    if (!isVisible) return;
+
+    isEditRequestedRef.current = false;
+    window.history.pushState({ detailsOpen: true }, '');
+    const handlePopState = () => onBackRef.current();
+    window.addEventListener('popstate', handlePopState);
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
+      if (window.history.state?.detailsOpen) {
+        window.history.back();
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isVisible]);
 
-  if (!isOpen || !event || !artist) return null;
+  // מעבר לעריכה: קודם מנקים את הצעד של חלון הפרטים, ורק אז פותחים את חלון העריכה
+  const handleEditClick = () => {
+    if (isEditRequestedRef.current) return; // הגנה מלחיצה כפולה
+    isEditRequestedRef.current = true;
+    window.history.back();
+  };
+
+  if (!isVisible) return null;
 
   // פונקציית עזר להמרת מספר יום בחודש העברי לאותיות (א' עד ל')
   const toHebrewDayLetters = (num) => {
@@ -164,7 +181,7 @@ export default function EventDetailsModal({ isOpen, onClose, event, artist, onEd
             <button
               className="save-btn"
               style={{ backgroundColor: '#2196F3', marginLeft: '10px' }}
-              onClick={() => onEdit(event)}
+              onClick={handleEditClick}
             >
               ✏️ עריכה
             </button>

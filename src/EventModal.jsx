@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 export default function EventModal({ isOpen, onClose, onSave, selectedDate, prefilledArtist, existingEvent, artists, editorsList = [], customFields = [], isCasual = false }) {
   console.log("🎬 Editors List received in Modal:", editorsList);
@@ -31,26 +31,6 @@ export default function EventModal({ isOpen, onClose, onSave, selectedDate, pref
   const [casualArtistName, setCasualArtistName] = useState(existingEvent?.casualArtistName || "");
   const [casualArtistPhone, setCasualArtistPhone] = useState(existingEvent?.casualArtistPhone || "");
 
-  // טיפול בכפתור חזרה (Back) באנדרואיד לסגירת החלון בלבד
-  useEffect(() => {
-    const handlePopState = (e) => {
-      if (isOpen) {
-        e.preventDefault();
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      window.history.pushState(null, '', window.location.href);
-      window.addEventListener('popstate', handlePopState);
-    }
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [isOpen, onClose]);
-
-  // תנאי העצירה יושב תמיד אחרי ال-useEffect!
   if (!isOpen) return null;
 
   // עיצוב התאריך שנבחר כדי להציג אותו בכותרת החלון
