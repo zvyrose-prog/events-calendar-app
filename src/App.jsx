@@ -15,6 +15,7 @@ import { exportEventsBackup } from './backupUtils';
 import {
   OWNER_UID,
   recordLastSeen,
+  subscribeToBlockStatus,
   subscribeToAuth,
   logoutCustomer,
   subscribeToArtists,
@@ -48,6 +49,8 @@ function App() {
   // ניהול המשתמש המחובר
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [blockedUid, setBlockedUid] = useState(null); // מזהה הלקוח המחובר, אם הבעלים חסם אותו
+  const isBlocked = Boolean(currentUser && blockedUid === currentUser.uid);
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isHebrewView, setIsHebrewView] = useState(false);
@@ -147,8 +150,16 @@ function App() {
     };
   }, [isAnyOverlayOpen]);
 
+  // האזנה למצב החסימה של הלקוח המחובר
   useEffect(() => {
     if (!currentUser) return;
+    return subscribeToBlockStatus(currentUser.uid, (blocked) => {
+      setBlockedUid(blocked ? currentUser.uid : null);
+    });
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || isBlocked) return;
 
     const unsubscribeArtists = subscribeToArtists(currentUser.uid, (artistsData) => {
       setArtists(artistsData);
@@ -177,11 +188,11 @@ function App() {
       unsubscribeEvents();
       unsubscribeSettings();
     };
-  }, [currentUser]);
+  }, [currentUser, isBlocked]);
 
   // שמירת "כניסה אחרונה" כשהיומן נפתח, וגם כשחוזרים אליו אחרי שנשאר פתוח ברקע
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || isBlocked) return;
 
     const handleVisible = () => {
       if (document.visibilityState === 'visible') recordLastSeen(currentUser);
@@ -189,7 +200,7 @@ function App() {
     handleVisible();
     document.addEventListener('visibilitychange', handleVisible);
     return () => document.removeEventListener('visibilitychange', handleVisible);
-  }, [currentUser]);
+  }, [currentUser, isBlocked]);
 
   // האזנה למצב ההתחברות של הלקוח ואיפוס/טעינת נתונים מקומיים
   useEffect(() => {
@@ -463,6 +474,16 @@ function App() {
     <div className="app-container" dir="rtl">
       {!currentUser ? (
         <LoginModal />
+      ) : isBlocked ? (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ backgroundColor: '#1e293b', color: '#fff', padding: '24px', borderRadius: '14px', width: '360px', maxWidth: '90vw', boxSizing: 'border-box', border: '1px solid #334155', textAlign: 'center' }}>
+            <h3 style={{ marginTop: 0 }}>🔒 החשבון אינו פעיל כרגע</h3>
+            <p style={{ color: '#cbd5e1' }}>לפרטים יש לפנות למנהל המערכת.</p>
+            <button onClick={() => logoutCustomer()} style={{ marginTop: '12px', width: '100%', padding: '10px', backgroundColor: '#334155', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>
+              התנתקות
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           <header className="top-bar">

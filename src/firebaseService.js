@@ -85,6 +85,34 @@ export const fetchCustomers = async () => {
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 };
 
+// לקוח חסום = יש לו מסמך ב-blockedCustomers. רק הבעלים יכול ליצור או למחוק אותו (לפי הכללים של Firestore)
+export const fetchBlockedIds = async () => {
+  const snapshot = await getDocs(collection(db, "blockedCustomers"));
+  return snapshot.docs.map(docSnap => docSnap.id);
+};
+
+// חסימה או שחרור של לקוח. הנתונים שלו לא נמחקים
+export const setCustomerBlocked = async (uid, shouldBlock) => {
+  const blockRef = doc(db, "blockedCustomers", uid);
+  if (shouldBlock) {
+    await setDoc(blockRef, { blockedAt: new Date().toISOString() });
+  } else {
+    await deleteDoc(blockRef);
+  }
+};
+
+// האזנה בזמן אמת: האם הלקוח המחובר חסום
+export const subscribeToBlockStatus = (uid, callback) => {
+  return onSnapshot(
+    doc(db, "blockedCustomers", uid),
+    (docSnap) => callback(docSnap.exists()),
+    (error) => {
+      console.error("שגיאה בבדיקת מצב החשבון:", error);
+      callback(false); // החסימה עצמה נאכפת בכללים, לכן תקלה כאן לא נועלת לקוח תקין
+    }
+  );
+};
+
 // שמירת מועד השימוש האחרון בכרטיס הלקוח, פעם אחת ביום לכל היותר.
 // כישלון כאן לא מפריע לעבודה ביומן
 export const recordLastSeen = async (user) => {
