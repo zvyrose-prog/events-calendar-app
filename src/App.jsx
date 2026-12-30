@@ -8,10 +8,12 @@ import EventDetailsModal from './EventDetailsModal';
 import ArtistSquare from './ArtistSquare';
 import AdvancesModal from './AdvancesModal';
 import LoginModal from './LoginModal';
+import OwnerPanel from './OwnerPanel';
 import { getEncryptionKey } from './cryptoUtils';
 import { exportEventsBackup } from './backupUtils';
 
 import {
+  OWNER_UID,
   subscribeToAuth,
   logoutCustomer,
   subscribeToArtists,
@@ -70,6 +72,7 @@ function App() {
   const [isAdvancesOpen, setIsAdvancesOpen] = useState(false);
   const [whatsappTemplate, setWhatsappTemplate] = useState("");
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
+  const [isOwnerPanelOpen, setIsOwnerPanelOpen] = useState(false); // מסך ניהול לקוחות (לבעלים בלבד)
 
   const [editorsList, setEditorsList] = useState([]);
   const [customFields, setCustomFields] = useState([]);
@@ -92,6 +95,7 @@ function App() {
     isAdvancesOpen ||
     isArtistManagerOpen ||
     isSideMenuOpen ||
+    isOwnerPanelOpen ||
     isPickingCasualDay
   );
 
@@ -112,6 +116,7 @@ function App() {
       else if (isAdvancesOpen) setIsAdvancesOpen(false);
       else if (isArtistManagerOpen) setIsArtistManagerOpen(false);
       else if (isSideMenuOpen) setIsSideMenuOpen(false);
+      else if (isOwnerPanelOpen) setIsOwnerPanelOpen(false);
       else if (isPickingCasualDay) setIsPickingCasualDay(false);
     };
   });
@@ -612,6 +617,23 @@ function App() {
                       <span>➕</span>
                       <span>הוסף שדה</span>
                     </button>
+
+                    {currentUser.uid === OWNER_UID && (
+                      <button
+                        onClick={() => {
+                          setIsSideMenuOpen(false);
+                          setIsOwnerPanelOpen(true);
+                        }}
+                        style={{
+                          width: '100%', padding: '12px 14px', backgroundColor: '#1e293b', color: '#f8fafc',
+                          border: '1px solid #334155', borderRadius: '10px', fontSize: '0.95rem', fontWeight: 'bold',
+                          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'right'
+                        }}
+                      >
+                        <span>👑</span>
+                        <span>ניהול לקוחות</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -875,6 +897,10 @@ function App() {
             onSave={handleAddArtist}
             artists={artists}
           />
+
+          {isOwnerPanelOpen && currentUser.uid === OWNER_UID && (
+            <OwnerPanel onClose={() => setIsOwnerPanelOpen(false)} />
+          )}
 
           {isArtistManagerOpen && (
             <ArtistManager

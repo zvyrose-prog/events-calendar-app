@@ -6,7 +6,8 @@ import {
   updateDoc, 
   deleteDoc, 
   doc, 
-  setDoc 
+  setDoc,
+  getDocs 
 } from 'firebase/firestore';
 import { 
   createUserWithEmailAndPassword, 
@@ -67,6 +68,21 @@ export const subscribeToAuth = (callback) => {
       callback(user);
     }, 50);
   });
+};
+
+// --- אזור בעלים ---
+
+// מזהה חשבון הבעלים. חייב להיות זהה למזהה שבכללים של Firestore
+export const OWNER_UID = 'dw1oVSnp7BbLY4Wpyl8GFqCoNWs2';
+
+// שליפת כרטיסי הלקוחות (מייל, טלפון ותאריך הצטרפות), מהחדש לישן.
+// Firestore מאשר את הקריאה הזו רק לחשבון הבעלים
+export const fetchCustomers = async () => {
+  const snapshot = await getDocs(collection(db, "users"));
+  return snapshot.docs
+    .map(docSnap => ({ ...docSnap.data(), id: docSnap.id }))
+    .filter(customer => customer.id !== OWNER_UID)
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 };
 
 // --- 2. ניהול אמנים (פרטי ומוצפן לכל לקוח!) ---

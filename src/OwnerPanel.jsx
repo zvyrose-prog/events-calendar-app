@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react';
+import { fetchCustomers } from './firebaseService';
+
+const formatJoinDate = (createdAt) => {
+  const date = new Date(createdAt || '');
+  return isNaN(date.getTime()) ? 'לא ידוע' : date.toLocaleDateString('he-IL');
+};
+
+// מסך "ניהול לקוחות" לבעלים בלבד - קריאה בלבד.
+// ההגנה האמיתית היא בכללים של Firebase, לא בהסתרת המסך
+export default function OwnerPanel({ onClose }) {
+  const [customers, setCustomers] = useState(null); // null = עדיין נטען
+  const [hasError, setHasError] = useState(false);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    let isActive = true;
+    fetchCustomers()
+      .then(list => { if (isActive) setCustomers(list); })
+      .catch(error => {
+        console.error("שגיאה בטעינת הלקוחות:", error);
+        if (isActive) setHasError(true);
+      });
+    return () => { isActive = false; };
+  }, []);
+
+  const term = search.trim().toLowerCase();
+  const termDigits = /^[\d\s+()-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+  const visibleCustomers = (customers || []).filter(c =>
+    !term ||
+    (c.email || '').toLowerCase().includes(term) ||
+    (termDigits && (c.phone || '').replace(/\D/g, '').includes(termDigits))
+  );
+
+  const messageStyle = { color: '#94a3b8', fontSize: '0.9rem', textAlign: 'center' };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
+      <div dir="rtl" style={{ backgroundColor: '#1e293b', color: '#fff', padding: '24px', borderRadius: '14px', width: '460px', maxWidth: '90vw', boxSizing: 'border-box', border: '1px solid #334155' }} onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0, marginBottom: '16px' }}>👑 ניהול לקוחות{customers ? ` (${customers.length})` : ''}</h3>
+
+        <input
+          type="text"
+          placeholder="חיפוש לפי מייל או טלפון..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ width: '100%', boxSizing: 'border-box', padding: '8px 12px', marginBottom: '16px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff', fontSize: '1rem' }}
+        />
+
+        <div style={{ maxHeight: '50vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {hasError && <p style={{ ...messageStyle, color: '#f87171' }}>לא ניתן לטעון את הלקוחות. בדוק את החיבור ואת ההרשאות ב-Firebase.</p>}
+          {!hasError && !customers && <p style={messageStyle}>טוען לקוחות...</p>}
+          {customers && visibleCustomers.length === 0 && <p style={messageStyle}>{term ? 'לא נמצאו לקוחות מתאימים' : 'עדיין אין לקוחות רשומים'}</p>}
+          {visibleCustomers.map(customer => (
+            <div key={customer.id} style={{ backgroundColor: '#0f172a', padding: '8px 12px', borderRadius: '8px', overflowWrap: 'anywhere' }}>
+              <strong><bdi>{customer.email || 'ללא מייל'}</bdi></strong><br />
+              <small style={{ color: '#94a3b8', fontSize: '0.8rem' }}>
+                📞 <bdi>{customer.phone || 'לא הוזן'}</bdi> | 📅 הצטרפות: {formatJoinDate(customer.createdAt)}
+              </small>
+            </div>
+          ))}
+        </div>
+
+        <button onClick={onClose} style={{ marginTop: '18px', width: '100%', padding: '10px', backgroundColor: '#334155', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>
+          סגור
+        </button>
+      </div>
+    </div>
+  );
+}
