@@ -74,34 +74,38 @@ export default function AddArtistModal({ isOpen, onClose, onSave, existingArtist
     onClose();
   };
 
+  const fieldStyle = { display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '14px' };
+  const labelStyle = { fontSize: '0.9rem', color: '#cbd5e1' };
+  const inputStyle = { padding: '8px 12px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff', fontSize: '1rem' };
+
   return (
-    <div className="modal-overlay" onClick={handleClose}>
-      <div className="modal-content settings-modal" onClick={(e) => e.stopPropagation()}>
-        <h3>{existingArtist ? "עריכת אומן" : "הוספת אומן חדש"}</h3>
+    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={handleClose}>
+      <div dir="rtl" style={{ backgroundColor: '#1e293b', color: '#fff', padding: '24px', borderRadius: '14px', width: '360px', maxWidth: '90vw', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box', border: '1px solid #334155' }} onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0, marginBottom: '16px' }}>{existingArtist ? "✏️ עריכת אומן" : "🎤 הוספת אומן חדש"}</h3>
         
-        <div className="form-group">
-          <label>שם האומן:</label>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="לדוגמה: אבי כהן" />
+        <div style={fieldStyle}>
+          <label style={labelStyle}>שם האומן:</label>
+          <input type="text" style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="לדוגמה: אבי כהן" />
         </div>
         
-        <div className="form-group">
-          <label>תפקיד:</label>
-          <input type="text" value={role} onChange={(e) => setRole(e.target.value)} placeholder="לדוגמה: צלם וידאו" />
+        <div style={fieldStyle}>
+          <label style={labelStyle}>תפקיד:</label>
+          <input type="text" style={inputStyle} value={role} onChange={(e) => setRole(e.target.value)} placeholder="לדוגמה: צלם וידאו" />
         </div>
         
-        <div className="form-group">
-          <label>טלפון נייד (לשליחת פרטי אירוע בוואטסאפ):</label>
-          <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="050-1234567" dir="ltr" />
+        <div style={fieldStyle}>
+          <label style={labelStyle}>טלפון נייד (לשליחת פרטי אירוע בוואטסאפ):</label>
+          <input type="tel" style={inputStyle} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="050-1234567" dir="ltr" />
         </div>
         
-        <div className="form-group">
-          <label>צבע בלוח השנה:</label>
-          <input type="color" className="color-picker" value={activeColor} onChange={(e) => setCustomColor(e.target.value)} />
+        <div style={fieldStyle}>
+          <label style={labelStyle}>צבע בלוח השנה:</label>
+          <input type="color" style={{ width: '100%', height: '40px', padding: '4px', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', cursor: 'pointer' }} value={activeColor} onChange={(e) => setCustomColor(e.target.value)} />
         </div>
         
-        <div className="modal-actions">
-          <button className="save-btn" onClick={handleSaveClick}>שמור אומן</button>
-          <button className="cancel-btn" onClick={handleClose}>ביטול</button>
+        <div style={{ display: 'flex', gap: '8px', marginTop: '18px' }}>
+          <button onClick={handleSaveClick} style={{ flex: 1, padding: '10px', backgroundColor: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>שמור אומן</button>
+          <button onClick={handleClose} style={{ flex: 1, padding: '10px', backgroundColor: '#334155', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>ביטול</button>
         </div>
       </div>
     </div>
