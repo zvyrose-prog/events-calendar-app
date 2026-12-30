@@ -14,6 +14,7 @@ import { exportEventsBackup } from './backupUtils';
 
 import {
   OWNER_UID,
+  recordLastSeen,
   subscribeToAuth,
   logoutCustomer,
   subscribeToArtists,
@@ -176,6 +177,18 @@ function App() {
       unsubscribeEvents();
       unsubscribeSettings();
     };
+  }, [currentUser]);
+
+  // שמירת "כניסה אחרונה" כשהיומן נפתח, וגם כשחוזרים אליו אחרי שנשאר פתוח ברקע
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') recordLastSeen(currentUser);
+    };
+    handleVisible();
+    document.addEventListener('visibilitychange', handleVisible);
+    return () => document.removeEventListener('visibilitychange', handleVisible);
   }, [currentUser]);
 
   // האזנה למצב ההתחברות של הלקוח ואיפוס/טעינת נתונים מקומיים

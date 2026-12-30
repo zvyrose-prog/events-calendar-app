@@ -85,6 +85,26 @@ export const fetchCustomers = async () => {
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 };
 
+// שמירת מועד השימוש האחרון בכרטיס הלקוח, פעם אחת ביום לכל היותר.
+// כישלון כאן לא מפריע לעבודה ביומן
+export const recordLastSeen = async (user) => {
+  if (!user || user.uid === OWNER_UID) return;
+  const storageKey = `calendar_last_seen_${user.uid}`;
+  const today = new Date().toDateString();
+  if (localStorage.getItem(storageKey) === today) return;
+
+  localStorage.setItem(storageKey, today);
+  try {
+    await setDoc(doc(db, "users", user.uid), {
+      email: user.email,
+      lastSeenAt: new Date().toISOString()
+    }, { merge: true });
+  } catch (error) {
+    localStorage.removeItem(storageKey); // ננסה שוב בפעם הבאה
+    console.error("שגיאה בשמירת מועד השימוש האחרון:", error);
+  }
+};
+
 // --- 2. ניהול אמנים (פרטי ומוצפן לכל לקוח!) ---
 
 // האזנה לשינויים באמנים של הלקוח בזמן אמת + פענוח אוטומטי
