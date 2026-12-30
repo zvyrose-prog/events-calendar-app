@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-export default function EventModal({ isOpen, onClose, onSave, selectedDate, prefilledArtist, existingEvent, artists, editorsList = [], customFields = [] }) {
+export default function EventModal({ isOpen, onClose, onSave, selectedDate, prefilledArtist, existingEvent, artists, editorsList = [], customFields = [], isCasual = false }) {
   console.log("🎬 Editors List received in Modal:", editorsList);
   console.log("➕ Custom Fields received in Modal:", customFields);
   
@@ -26,6 +26,10 @@ export default function EventModal({ isOpen, onClose, onSave, selectedDate, pref
   const [selectedArtistId, setSelectedArtistId] = useState(
     existingEvent?.artistId || prefilledArtist?.id || (artists && artists[0]?.id) || ""
   );
+
+  // פרטי אומן מזדמן (נשמרים רק בתוך האירוע, לא במאגר האומנים)
+  const [casualArtistName, setCasualArtistName] = useState(existingEvent?.casualArtistName || "");
+  const [casualArtistPhone, setCasualArtistPhone] = useState(existingEvent?.casualArtistPhone || "");
 
   // טיפול בכפתור חזרה (Back) באנדרואיד לסגירת החלון בלבד
   useEffect(() => {
@@ -53,6 +57,11 @@ export default function EventModal({ isOpen, onClose, onSave, selectedDate, pref
   const displayDate = selectedDate ? selectedDate.toLocaleDateString('he-IL') : "";
 
   const handleSaveClick = () => {
+    if (isCasual && !casualArtistName.trim()) {
+      alert("נא להזין את שם האומן המזדמן");
+      return;
+    }
+
     // בדיקה בסיסית: לפחות שם חתן או כלה כדי לא לשמור אירוע ריק לחלוטין
     if (!groomName.trim() && !brideName.trim()) {
       alert("נא להזין לפחות שם חתן או כלה");
@@ -71,7 +80,8 @@ export default function EventModal({ isOpen, onClose, onSave, selectedDate, pref
       songList: hasSongs ? songList : "", // שומר את השירים רק אם סומן "כן"
       materialCollected,
       hasAdvancePaid,
-      artistId: selectedArtistId, // <--- תוסיף את השורה הזו כאן!
+      artistId: isCasual ? null : selectedArtistId, // <--- תוסיף את השורה הזו כאן!
+      ...(isCasual && { isCasual: true, casualArtistName: casualArtistName.trim(), casualArtistPhone: casualArtistPhone.trim() }),
       isTentative,
       customValues,
       customFieldsSnapshot: customFields
@@ -90,9 +100,21 @@ export default function EventModal({ isOpen, onClose, onSave, selectedDate, pref
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content event-modal" onClick={(e) => e.stopPropagation()}>
 
-        <h3>{existingEvent ? "עריכת אירוע" : "סגירת אירוע"} - {displayDate}</h3>
+        <h3>{existingEvent ? "עריכת אירוע" : "סגירת אירוע"}{isCasual ? " מזדמן" : ""} - {displayDate}</h3>
 
         {/* בחירת אומן / איש צוות דינמית */}
+        {isCasual ? (
+        <div className="form-row">
+          <div className="form-group">
+            <label>שם האומן המזדמן:</label>
+            <input type="text" value={casualArtistName} onChange={e => setCasualArtistName(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>טלפון האומן (לוואטסאפ):</label>
+            <input type="text" value={casualArtistPhone} onChange={e => setCasualArtistPhone(e.target.value)} dir="ltr" />
+          </div>
+        </div>
+        ) : (
         <div className="form-group" style={{ marginBottom: '15px' }}>
           <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>אומן / איש צוות:</label>
           <select
@@ -107,6 +129,7 @@ export default function EventModal({ isOpen, onClose, onSave, selectedDate, pref
             ))}
           </select>
         </div>
+        )}
 
         <div className="form-row">
           <div className="form-group">

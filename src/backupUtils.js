@@ -35,7 +35,7 @@ export const exportEventsBackup = (scheduledEvents, artists) => {
 
   filteredEvents.forEach(ev => {
     const dateFormatted = ev._dateObj.toLocaleDateString('he-IL');
-    const mainArtist = artistsMap[ev.artistId] || artistsMap[ev.photographer] || ev.photographer || "";
+    const mainArtist = (ev.isCasual && ev.casualArtistName) || artistsMap[ev.artistId] || artistsMap[ev.photographer] || ev.photographer || "";
     const editor = artistsMap[ev.videoEditor] || ev.videoEditor || "";
 
     csvRows.push([

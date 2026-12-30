@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { HDate, HebrewCalendar } from '@hebcal/core';
 import ArtistManager from './ArtistManager';
 import AddArtistModal from './AddArtistModal';
+import CasualEventSquare from './CasualEventSquare';
 import EventModal from './EventModal';
 import EventDetailsModal from './EventDetailsModal';
 import ArtistSquare from './ArtistSquare';
@@ -63,6 +64,8 @@ function App() {
   const [selectedDate, setSelectedDate] = useState(null);
   const [editingEvent, setEditingEvent] = useState(null); // שומר את האירוע שברצון לערוך
   const [selectedArtistForEvent, setSelectedArtistForEvent] = useState(null); // שומר את האומן שלחצנו עליו
+  const [isPickingCasualDay, setIsPickingCasualDay] = useState(false); // ממתינים לבחירת יום לאירוע מזדמן
+  const [isCasualEvent, setIsCasualEvent] = useState(false); // האם חלון האירוע פתוח עבור אומן מזדמן
   const [isAdvancesOpen, setIsAdvancesOpen] = useState(false);
   const [whatsappTemplate, setWhatsappTemplate] = useState("");
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
@@ -87,7 +90,8 @@ function App() {
     isAddFieldModalOpen ||
     isAdvancesOpen ||
     isArtistManagerOpen ||
-    isSideMenuOpen
+    isSideMenuOpen ||
+    isPickingCasualDay
   );
 
   // שמירת פונקציית הסגירה העדכנית ביותר לפי סדר עדיפויות (בתוך useEffect כפי ש-React דורש)
@@ -102,6 +106,7 @@ function App() {
       else if (isAdvancesOpen) setIsAdvancesOpen(false);
       else if (isArtistManagerOpen) setIsArtistManagerOpen(false);
       else if (isSideMenuOpen) setIsSideMenuOpen(false);
+      else if (isPickingCasualDay) setIsPickingCasualDay(false);
     };
   });
 
@@ -362,14 +367,25 @@ function App() {
     }
   };
 
+  // פתיחת חלון האירוע עבור אומן מזדמן (אירוע חדש או עריכה)
+  const openCasualEventModal = (date, eventToEdit = null) => {
+    setIsPickingCasualDay(false);
+    setSelectedDate(date);
+    setSelectedArtistForEvent(null);
+    setEditingEvent(eventToEdit);
+    setIsCasualEvent(true);
+    setIsEventModalOpen(true);
+  };
+
   // פונקציה לשמירת אירוע חדש או עדכון אירוע קיים בענן של הלקוח
   const handleSaveEvent = async (eventData) => {
     if (!currentUser) return;
     const formattedDateString = selectedDate ? selectedDate.toDateString() : "";
-    const targetArtistId = eventData.artistId || (selectedArtistForEvent ? selectedArtistForEvent.id : null);
+    const targetArtistId = eventData.isCasual ? null : eventData.artistId || (selectedArtistForEvent ? selectedArtistForEvent.id : null);
 
     // בדיקה האם לאומן היעד כבר יש אירוע תפוס באותו יום
-    const isArtistBusy = scheduledEvents.some(ev =>
+    // (לא רלוונטי לאירוע מזדמן - אפשר כמה כאלה באותו יום)
+    const isArtistBusy = !eventData.isCasual && scheduledEvents.some(ev =>
       ev.dateString === formattedDateString &&
       ev.artistId === targetArtistId &&
       (!editingEvent || ev.id !== editingEvent.id)
@@ -492,6 +508,9 @@ function App() {
               </button>
               <button className="settings-btn" onClick={() => setIsAdvancesOpen(true)} style={{ backgroundColor: '#047857' }}>
                 💰 מקדמות
+              </button>
+              <button className="settings-btn" onClick={() => setIsPickingCasualDay(true)} style={{ backgroundColor: '#ea580c' }}>
+                ⭐ אירוע מזדמן
               </button>
             </div>
           </header>
@@ -743,6 +762,16 @@ function App() {
           )}
 
           <main className="calendar-wrapper">
+            {/* הודעת בחירת יום לאירוע מזדמן - לא חוסמת את הלוח */}
+            {isPickingCasualDay && (
+              <div style={{ backgroundColor: '#1e293b', color: '#fff', border: '1px solid #334155', borderRadius: '14px', padding: '12px 20px', margin: '8px auto', maxWidth: '90vw', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+                <strong>⭐ אירוע מזדמן: בחר יום בלוח</strong>
+                <button onClick={() => setIsPickingCasualDay(false)} style={{ padding: '6px 14px', backgroundColor: '#334155', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>
+                  ביטול
+                </button>
+              </div>
+            )}
+
             <div className="calendar-header" style={{ gridTemplateColumns: showWeekend ? 'repeat(7, 1fr)' : 'repeat(5, 1fr)' }}>
               <div>ראשון</div><div>שני</div><div>שלישי</div><div>רביעי</div><div>חמישי</div>
               {showWeekend && (
@@ -774,6 +803,12 @@ function App() {
                   <div
                     key={index}
                     className={`day-cell ${!day.isCurrentMonth ? 'not-current-month' : ''}`}
+                    style={isPickingCasualDay ? { cursor: 'pointer', boxShadow: 'inset 0 0 0 1px #ea580c' } : undefined}
+                    onClickCapture={isPickingCasualDay ? (e) => {
+                      // בזמן בחירת יום, גם לחיצה על ריבוע של אומן נחשבת כבחירת היום
+                      e.stopPropagation();
+                      openCasualEventModal(day.date);
+                    } : undefined}
                   >
                     <div className="dates-header">
                       {isHebrewView ? (
@@ -795,6 +830,15 @@ function App() {
                     </div>
 
                     <div className="artists-squares">
+                      {scheduledEvents
+                        .filter(ev => ev.isCasual && ev.dateString === day.date.toDateString())
+                        .map(ev => (
+                          <CasualEventSquare
+                            key={ev.id}
+                            event={ev}
+                            onEdit={(eventToEdit) => openCasualEventModal(day.date, eventToEdit)}
+                          />
+                        ))}
                       {artists.map(artist => (
                         <ArtistSquare
                           key={artist.id}
@@ -805,6 +849,7 @@ function App() {
                           onOpenEventModal={(date, art, eventToEdit = null) => {
                             setSelectedDate(date);
                             setSelectedArtistForEvent(art);
+                            setIsCasualEvent(false);
                             setEditingEvent(eventToEdit);
                             setIsEventModalOpen(true);
                           }}
@@ -856,6 +901,7 @@ function App() {
               onSave={handleSaveEvent}
               selectedDate={selectedDate}
               prefilledArtist={selectedArtistForEvent}
+              isCasual={isCasualEvent}
               existingEvent={editingEvent}
               artists={artists}
               editorsList={editorsList}
