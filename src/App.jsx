@@ -59,6 +59,7 @@ function App() {
   // משתנים עבור פתיחת וסגירת החלונות הקופצים
   const [isAddArtistOpen, setIsAddArtistOpen] = useState(false);
   const [isArtistManagerOpen, setIsArtistManagerOpen] = useState(false);
+  const [isArtistFormOpen, setIsArtistFormOpen] = useState(false); // טופס הוספה/עריכה שנפתח מעל ניהול האומנים
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [showWeekend, setShowWeekend] = useState(false); // שומר האם להציג או להסתיר את שישי-שבת
   const [selectedDate, setSelectedDate] = useState(null);
@@ -98,7 +99,12 @@ function App() {
   const closeTopOverlayRef = useRef(null);
   useEffect(() => {
     closeTopOverlayRef.current = () => {
-      if (isAddArtistOpen) setIsAddArtistOpen(false);
+      if (isArtistFormOpen) {
+        // סוגרים רק את הטופס. חלון ניהול האומנים נשאר פתוח, לכן מוסיפים עבורו שוב צעד להיסטוריה
+        setIsArtistFormOpen(false);
+        window.history.pushState({ modalOpen: true }, '');
+      }
+      else if (isAddArtistOpen) setIsAddArtistOpen(false);
       else if (isEventModalOpen) setIsEventModalOpen(false);
       else if (selectedEvent) setSelectedEvent(null);
       else if (isEditorsModalOpen) setIsEditorsModalOpen(false);
@@ -873,6 +879,8 @@ function App() {
           {isArtistManagerOpen && (
             <ArtistManager
               isOpen={isArtistManagerOpen}
+              isFormOpen={isArtistFormOpen}
+              setIsFormOpen={setIsArtistFormOpen}
               onClose={() => setIsArtistManagerOpen(false)}
               artists={artists}
               onDelete={handleDeleteArtist}

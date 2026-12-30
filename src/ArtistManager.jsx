@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import AddArtistModal from './AddArtistModal'; // ודא שהנתיב תואם לקבצים שלך
 
-export default function ArtistManager({ isOpen, onClose, artists, onDelete, onAddArtist, onEditArtist }) {
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+export default function ArtistManager({ isOpen, onClose, artists, onDelete, onAddArtist, onEditArtist, isFormOpen, setIsFormOpen }) {
   const [editingArtist, setEditingArtist] = useState(null); // שומר את האומן שעורכים כרגע
 
   // אם החלון לא אמור להיות פתוח, אל תרנדר שום דבר
@@ -16,7 +15,7 @@ export default function ArtistManager({ isOpen, onClose, artists, onDelete, onAd
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
           <h3 style={{ margin: 0 }}>🎤 מאגר אומנים רשומים</h3>
           <button 
-            onClick={() => { setEditingArtist(null); setIsAddModalOpen(true); }}
+            onClick={() => { setEditingArtist(null); setIsFormOpen(true); }}
             style={{ padding: '8px 14px', backgroundColor: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}
           >
             + הוסף אומן
@@ -38,7 +37,7 @@ export default function ArtistManager({ isOpen, onClose, artists, onDelete, onAd
               {/* כפתורי פעולה: עריכה ומחיקה */}
               <div style={{ display: 'flex', gap: '5px', flexShrink: 0 }}>
                 <button 
-                  onClick={() => { setEditingArtist(artist); setIsAddModalOpen(true); }}
+                  onClick={() => { setEditingArtist(artist); setIsFormOpen(true); }}
                   style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '1rem' }}
                   title="עריכה"
                 >
@@ -62,16 +61,16 @@ export default function ArtistManager({ isOpen, onClose, artists, onDelete, onAd
 
         {/* חלון הוספה / עריכת אומן נפתח מתוך מסך הניהול */}
         <AddArtistModal 
-          key={editingArtist ? `edit-${editingArtist.id}` : `add-${artists.length}-${isAddModalOpen}`}
-          isOpen={isAddModalOpen} 
-          onClose={() => { setIsAddModalOpen(false); setEditingArtist(null); }} 
+          key={editingArtist ? `edit-${editingArtist.id}` : `add-${artists.length}-${isFormOpen}`}
+          isOpen={isFormOpen} 
+          onClose={() => { setIsFormOpen(false); setEditingArtist(null); }} 
           onSave={(artistData) => {
             if (editingArtist) {
               onEditArtist({ ...editingArtist, ...artistData }); // עדכון אומן קיים
             } else {
               onAddArtist(artistData); // הוספת אומן חדש
             }
-            setIsAddModalOpen(false);
+            setIsFormOpen(false);
             setEditingArtist(null);
           }}
           existingArtist={editingArtist} // מעביר את נתוני האומן לטופס במצב עריכה
